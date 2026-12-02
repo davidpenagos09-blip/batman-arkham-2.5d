@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Batman Arkham 2.5D - Arquitectura MVC</title>
+  <style>
+    body { margin: 0; overflow: hidden; background-color: #050912; font-family: monospace; }
+    #hud {
+      position: absolute; top: 12px; left: 12px; color: #00ffcc;
+      background: rgba(4, 16, 28, 0.94); border: 1px solid #00ffcc;
+      padding: 12px 15px; border-radius: 6px; z-index: 100;
+      box-shadow: 0 0 14px rgba(0, 255, 204, 0.25); line-height: 1.45;
+      font-size: 13px; width: 470px; box-sizing: border-box;
+    }
+    .fila-hud { display: flex; justify-content: space-between; gap: 12px; }
+    .tag { padding: 1px 6px; border-radius: 4px; font-weight: bold; background: #1c2833; color: #ffffff; }
+    .btn-hud {
+      background: #0b2d39; color: #00ffcc; border: 1px solid #00ffcc;
+      padding: 5px 10px; font-family: monospace; font-size: 12px; border-radius: 4px; cursor: pointer;
+    }
+    .btn-hud:hover { background: #00ffcc; color: #050a12; }
+    #banner-tutorial {
+      display: none; position: absolute; top: 184px; left: 12px; width: 470px; box-sizing: border-box;
+      background: rgba(8, 26, 46, 0.94); border: 1px solid #00d2ff; border-left: 5px solid #00d2ff;
+      color: #e8f6ff; padding: 10px 14px; border-radius: 6px; font-size: 12px; z-index: 95; line-height: 1.45;
+    }
+    #modal-pausa {
+      display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(3, 8, 16, 0.84); backdrop-filter: blur(3px); z-index: 210;
+      flex-direction: column; justify-content: center; align-items: center; color: #ffffff;
+    }
+    .caja-pausa {
+      background: rgba(6, 20, 36, 0.96); border: 2px solid #00ffcc;
+      box-shadow: 0 0 25px rgba(0, 255, 204, 0.3); border-radius: 8px;
+      padding: 26px 36px; text-align: center; width: 360px;
+    }
+    .caja-pausa h2 { margin: 0 0 8px 0; color: #00ffcc; letter-spacing: 2px; }
+    .btn-pausa {
+      display: block; width: 100%; margin-top: 10px; padding: 10px; background: #0b2d39;
+      color: #00ffcc; border: 1px solid #00ffcc; font-family: monospace; font-size: 14px;
+      font-weight: bold; border-radius: 5px; cursor: pointer;
+    }
+    .btn-pausa:hover { background: #00ffcc; color: #050a12; }
+    #modal-tienda {
+      display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 450px; background: rgba(5, 18, 32, 0.98); border: 2px solid #f1c40f;
+      box-shadow: 0 0 28px rgba(241, 196, 15, 0.35); border-radius: 8px; padding: 20px; color: #ffffff; z-index: 215;
+    }
+    #modal-tienda h3 { margin: 0 0 6px 0; color: #f1c40f; font-size: 17px; border-bottom: 1px solid #5c4b08; padding-bottom: 6px; }
+    .item-tienda {
+      display: flex; justify-content: space-between; align-items: center; background: #0b2239;
+      border: 1px solid #1f4e78; padding: 9px 12px; border-radius: 5px; margin-top: 8px; font-size: 12px;
+    }
+    .btn-comprar {
+      background: #f1c40f; color: #080d14; border: none; padding: 6px 10px;
+      font-family: monospace; font-weight: bold; border-radius: 4px; cursor: pointer;
+    }
+    #aviso-terminal {
+      display: none; position: absolute; bottom: 85px; left: 50%; transform: translateX(-50%);
+      background: rgba(35, 28, 4, 0.95); border: 2px solid #f1c40f; color: #f1c40f;
+      padding: 8px 18px; border-radius: 6px; font-size: 14px; font-weight: bold; z-index: 115;
+    }
+    #aviso-contraataque {
+      display: none; position: absolute; bottom: 130px; left: 50%; transform: translateX(-50%);
+      background: rgba(0, 45, 90, 0.95); border: 2px solid #00d2ff; color: #ffffff;
+      padding: 7px 18px; border-radius: 6px; font-size: 14px; font-weight: bold; z-index: 115;
+    }
+    #hud-jefe {
+      display: none; position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+      width: 440px; background: rgba(20, 6, 10, 0.92); border: 2px solid #e74c3c;
+      padding: 8px 14px; border-radius: 6px; z-index: 110; text-align: center; color: #ffffff;
+    }
+    #barra-jefe-fondo { width: 100%; height: 12px; background: #1a1a1a; border-radius: 4px; margin-top: 5px; overflow: hidden; }
+    #barra-jefe-relleno { width: 100%; height: 100%; background: linear-gradient(90deg, #c0392b, #e74c3c); transition: width 0.15s; }
+    #barra-superior-der { position: absolute; top: 12px; right: 12px; z-index: 120; display: flex; gap: 8px; }
+    #panel-debug {
+      display: none; position: absolute; top: 52px; right: 12px; width: 315px;
+      background: rgba(12, 16, 24, 0.96); border: 1px solid #f39c12; color: #f8c471;
+      padding: 12px; border-radius: 6px; z-index: 150; font-size: 12px;
+    }
+    #panel-debug h4 { margin: 0 0 8px 0; color: #f39c12; border-bottom: 1px solid #553c11; padding-bottom: 4px; }
+    #debug-read { background: #05080d; padding: 6px; border-radius: 4px; color: #00ffcc; font-size: 11px; max-height: 110px; overflow-y: auto; margin-bottom: 8px; white-space: pre-wrap; }
+    .btn-crud { background: #2c210e; color: #f8c471; border: 1px solid #f39c12; padding: 4px 7px; font-family: monospace; font-size: 11px; cursor: pointer; border-radius: 3px; margin: 2px 2px 2px 0; }
+    #toast-aviso {
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      background: rgba(0, 25, 40, 0.95); border: 1px solid #00ffcc; color: #00ffcc;
+      padding: 8px 18px; border-radius: 20px; font-size: 13px; z-index: 180; display: none;
+    }
+    #pantalla-fin {
+      display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(5, 10, 18, 0.92); z-index: 220; flex-direction: column;
+      justify-content: center; align-items: center; color: #ffffff; text-align: center;
+    }
+    #pantalla-carga {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      color: #00ffcc; background: rgba(0, 20, 35, 0.95); border: 1px solid #00ffcc;
+      padding: 20px 30px; border-radius: 8px; z-index: 300; font-size: 15px; text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="pantalla-carga">Inicializando Gotham City (MVC) y cargando modelos FBX...</div>
+  <div id="toast-aviso"></div>
+  <div id="aviso-contraataque">⚡ ¡ENEMIGO ATACANDO! PRESIONA [C] PARA CONTRAATACAR ⚡</div>
+  <div id="aviso-terminal">🛒 ESTÁS EN LA TERMINAL WAYNETECH — PRESIONA [T] PARA ABRIR MINI-TIENDA</div>
+
+  <div id="banner-tutorial">
+    <strong style="color:#00d2ff;">INSTRUCCIÓN DE CAMPO (NIVEL 1 - TUTORIAL):</strong>
+    <div id="texto-tutorial" style="margin-top:4px;">Usa [A] y [D] para avanzar. Ocultate en las zonas de penumbra para hacer un Derribo Silencioso con [J].</div>
+  </div>
+
+  <div id="modal-pausa">
+    <div class="caja-pausa">
+      <h2>JUEGO EN PAUSA</h2>
+      <p style="color:#95a5a6; font-size:12px; margin-bottom:16px;">NucleoJuego.juegoPausado = true</p>
+      <button class="btn-pausa" onclick="alternarPausa()">[P / ESC] REANUDAR PARTIDA</button>
+      <button class="btn-pausa" style="border-color:#f1c40f; color:#f1c40f;" onclick="abrirTiendaDesdePausa()">[T] MINI-TIENDA WAYNETECH</button>
+      <button class="btn-pausa" onclick="guardarCheckpointManual()">GUARDAR CHECKPOINT</button>
+      <button class="btn-pausa" style="border-color:#e74c3c; color:#e74c3c;" onclick="reiniciarTodo()">REINICIAR MISIÓN</button>
+    </div>
+  </div>
+
+  <div id="modal-tienda">
+    <h3>TERMINAL WAYNETECH - MINI-TIENDA DE MEJORAS</h3>
+    <div style="font-size:12px; color:#bdc3c7; margin-bottom:6px;">
+      Puntos WayneTech disponibles: <strong id="tienda-puntos" style="color:#f1c40f; font-size:15px;">0</strong> pts
+    </div>
+    <div class="item-tienda">
+      <div><strong>Blindaje de Kevlar (+Armadura Nv. y +25 HP Max)</strong><br><span style="color:#95a5a6;">Reduce el daño recibido de mini-jefes</span></div>
+      <button class="btn-comprar" onclick="comprarEnTienda('armadura')">3 PTS</button>
+    </div>
+    <div class="item-tienda">
+      <div><strong>Guanteletes Reforzados (+8 Daño Base)</strong><br><span style="color:#95a5a6;">Aumenta el daño de golpes y contraataques</span></div>
+      <button class="btn-comprar" onclick="comprarEnTienda('combate')">3 PTS</button>
+    </div>
+    <div class="item-tienda">
+      <div><strong>Propulsor de Capa (+25 Energía Planeo)</strong><br><span style="color:#95a5a6;">Mejora la capacidad de movilidad aérea</span></div>
+      <button class="btn-comprar" onclick="comprarEnTienda('planeo')">2 PTS</button>
+    </div>
+    <div class="item-tienda">
+      <div><strong>Nano-Gel Médico (+60 Salud Actual)</strong><br><span style="color:#95a5a6;">Restaura salud antes del siguiente nivel</span></div>
+      <button class="btn-comprar" onclick="comprarEnTienda('curar')">2 PTS</button>
+    </div>
+    <div style="text-align:right; margin-top:14px;">
+      <button class="btn-hud" onclick="cerrarTienda()">[T] CERRAR TIENDA</button>
+    </div>
+  </div>
+
+  <div id="hud-jefe">
+    <strong id="nombre-jefe-hud">MINI-JEFE</strong>
+    <div id="barra-jefe-fondo"><div id="barra-jefe-relleno"></div></div>
+  </div>
+
+  <div id="barra-superior-der">
+    <button class="btn-hud" onclick="alternarPausa()">[P / ESC] Pausa</button>
+    <button class="btn-hud" style="border-color:#f1c40f; color:#f1c40f;" onclick="abrirTienda()">[T] Mini-Tienda</button>
+    <button class="btn-hud" style="border-color:#f39c12; color:#f39c12;" onclick="toggleDebug()">[F9] Debug (CRUD)</button>
+  </div>
+
+  <div id="panel-debug">
+    <h4>MODO DEBUG - CRUD ENTIDADES</h4>
+    <div id="debug-read">Cargando estado...</div>
+    <div><strong>CREATE (Crear):</strong></div>
+    <button class="btn-crud" onclick="crudCrearEnemigo()">+ Enemigo</button>
+    <button class="btn-crud" onclick="crudCrearToken()">+ Ficha WayneTech</button>
+    <div style="margin-top:6px;"><strong>UPDATE (Actualizar / Saltar Nivel):</strong></div>
+    <button class="btn-crud" onclick="crudActualizarTokens()">+5 Puntos</button>
+    <button class="btn-crud" onclick="crudCurarBatman()">Salud 100%</button>
+    <button class="btn-crud" onclick="crudSiguienteNivel()">Siguiente Nivel</button>
+    <div style="margin-top:6px;"><strong>DELETE (Eliminar):</strong></div>
+    <button class="btn-crud" onclick="crudEliminarEnemigo()">Eliminar 1 Enemigo</button>
+    <button class="btn-crud" onclick="crudBorrarCheckpoint()">Borrar Checkpoint</button>
+  </div>
+
+  <div id="hud">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+      <strong style="color:#ffffff; font-size:14px;">BATMAN: ARKHAM 2.5D</strong>
+      <span id="sala-txt" class="tag">SALA-01 / 05</span>
+    </div>
+    <div class="fila-hud">
+      <span>Salud: <strong id="salud-batman">100</strong>/<span id="salud-max">100</span></span>
+      <span style="color:#f1c40f;">Puntos WayneTech: <strong id="tokens-txt">0</strong></span>
+      <span>Combo: <strong id="combo-txt">x0</strong></span>
+    </div>
+    <div class="fila-hud">
+      <span>Armadura: Nv.<strong id="armadura-txt">1</strong></span>
+      <span>Gadget [E]: <strong id="gadget-txt">Gancho</strong></span>
+      <span>Sigilo: <span id="sigilo-txt" class="tag">VISIBLE</span></span>
+    </div>
+    <div class="fila-hud" style="margin-top:4px; border-top:1px solid #005544; padding-top:4px;">
+      <span>Salida: <strong id="puerta-txt" style="color:#e74c3c;">BLOQUEADA</strong></span>
+      <span>Detective [Q]: <strong id="detective-txt">OFF</strong></span>
+    </div>
+    <div style="margin-top:6px; color:#95a5a6; font-size:11px;">
+      [A/D] Mover | [Espacio] Saltar | [J] Golpe/Derribo | [C] Contraataque | [E/F] Gadgets | [P] Pausa
+    </div>
+  </div>
+
+  <div id="pantalla-fin">
+    <h1 id="titulo-fin" style="font-size:34px; margin-bottom:8px;">SECTOR ASEGURADO</h1>
+    <p id="subtitulo-fin" style="color:#bdc3c7; margin-bottom:20px;"></p>
+    <button class="btn-hud" style="font-size:15px; padding:10px 22px;" onclick="reiniciarTodo()">REINICIAR MISIÓN</button>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/fflate@0.7.4/umd/index.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
